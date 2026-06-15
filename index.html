@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能 BOM 平台 - ERP 同步订单列表</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f0f2f5; color: #1a1a2e; font-size: 13px; }
+.topbar { background: #1e1e3f; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+.topbar-logo { display: flex; align-items: center; gap: 10px; color: white; font-size: 16px; font-weight: 700; }
+.topbar-logo .icon { width: 32px; height: 32px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; color: rgba(255,255,255,0.8); font-size: 12px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #52c41a; display: inline-block; margin-right: 5px; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+.avatar { width: 30px; height: 30px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; cursor: pointer; }
+.sidebar { position: fixed; left: 0; top: 52px; bottom: 0; width: 200px; background: white; border-right: 1px solid #e8e8e8; padding: 20px 0; }
+.sidebar-section { margin-bottom: 8px; }
+.sidebar-label { font-size: 11px; color: #999; padding: 8px 20px 4px; letter-spacing: 0.5px; }
+.sidebar-item { display: flex; align-items: center; gap: 10px; padding: 9px 20px; cursor: pointer; color: #555; transition: all 0.2s; position: relative; }
+.sidebar-item:hover { background: #f5f5f5; }
+.sidebar-item.active { background: #f0f0ff; color: #5c5cff; font-weight: 600; }
+.sidebar-item.active::before { content:''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #5c5cff; border-radius: 0 2px 2px 0; }
+.badge { background: #5c5cff; color: white; border-radius: 10px; padding: 1px 6px; font-size: 11px; margin-left: auto; }
+.badge.orange { background: #ff7a00; }
+.main { margin-left: 200px; margin-top: 52px; display: flex; height: calc(100vh - 52px); }
+.order-panel { width: 320px; background: white; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; flex-shrink: 0; }
+.panel-header { padding: 14px 14px 12px; border-bottom: 1px solid #f0f0f0; }
+.panel-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.panel-title { font-size: 14px; font-weight: 700; color: #1a1a2e; display: flex; align-items: center; gap: 8px; }
+.count-badge { background: #f0f0f0; color: #666; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 400; }
+.more-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid #e0e0e0; background: white; color: #555; transition: all 0.2s; }
+.more-btn:hover { border-color: #bbb; color: #333; }
+.sync-status-bar { background: #f8f9ff; border: 1px solid #e0e4ff; border-radius: 10px; padding: 8px; display: flex; align-items: center; justify-content: center; }
+.pause-resume-btn { display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1.5px solid; transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
+.pause-resume-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.search-bar { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
+.search-wrap { position: relative; }
+.search-input { width: 100%; padding: 7px 12px 7px 32px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 13px; outline: none; background: #fcfcfc; transition: all 0.2s; }
+.search-input:focus { border-color: #5c5cff; background: white; box-shadow: 0 0 0 2px rgba(92,92,255,0.1); }
+.search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #bbb; }
+.filter-tabs { display: flex; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid #f0f0f0; }
+.filter-tab { padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; color: #888; border: 1px solid transparent; white-space: nowrap; transition: all 0.2s; }
+.filter-tab:hover { color: #5c5cff; }
+.filter-tab.active { background: #f0f0ff; color: #5c5cff; border-color: #d0d0ff; font-weight: 600; }
+.bulk-action-bar { padding: 7px 12px; background: #fffbe6; border-bottom: 1px solid #ffe58f; display: none; align-items: center; justify-content: space-between; }
+.bulk-action-bar.show { display: flex; }
+.bulk-info { font-size: 12px; color: #874d00; display: flex; align-items: center; gap: 6px; }
+.bulk-btns { display: flex; gap: 6px; }
+.ctrl-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; border: 1px solid; transition: all 0.2s; white-space: nowrap; }
+.ctrl-btn.batch-gen { background: #5c5cff; border-color: #5c5cff; color: white; }
+.ctrl-btn.batch-skip { background: white; border-color: #d9d9d9; color: #666; }
+.ctrl-btn.clear-sel { background: white; border-color: #ffa39e; color: #cf1322; }
+.order-list { flex: 1; overflow-y: auto; }
+.order-item { padding: 11px 14px; border-bottom: 1px solid #f5f5f5; cursor: pointer; transition: all 0.15s; position: relative; }
+.order-item:hover { background: #fafafe; }
+.order-item.active { background: #f0f0ff; border-left: 3px solid #5c5cff; padding-left: 11px; }
+.order-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.order-id-row { font-size: 11px; color: #888; display: flex; align-items: center; gap: 6px; }
+.order-checkbox { width: 14px; height: 14px; cursor: pointer; flex-shrink: 0; accent-color: #5c5cff; }
+.order-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.status-generating { background: #fff7e6; color: #d46b08; }
+.status-queue { background: #f0f0f0; color: #666; }
+.status-done { background: #f6ffed; color: #389e0d; }
+.status-error { background: #fff1f0; color: #cf1322; }
+.status-pending { background: #e6f7ff; color: #096dd9; }
+.order-model { font-size: 14px; font-weight: 600; color: #1a1a2e; margin-bottom: 5px; }
+.order-meta { display: flex; align-items: center; gap: 8px; color: #888; font-size: 11px; }
+.order-actions { display: none; gap: 5px; margin-top: 7px; }
+.order-item:hover .order-actions { display: flex; }
+.order-action-btn { padding: 3px 9px; border-radius: 4px; font-size: 11px; cursor: pointer; border: 1px solid; transition: all 0.2s; font-weight: 500; }
+.oab-gen { background: #5c5cff; border-color: #5c5cff; color: white; }
+.oab-gen:hover { background: #4a4aee; }
+.oab-skip { background: #ffa940; border-color: #ffa940; color: white; }
+.oab-skip:hover { background: #e08c2f; }
+.oab-view { background: #52c41a; border-color: #52c41a; color: white; }
+.oab-view:hover { background: #3f9c11; }
+.progress-bar { height: 3px; background: #f0f0f0; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 2px; }
+.progress-fill.generating { background: linear-gradient(90deg, #5c5cff, #a855f7); animation: progress-anim 1.5s ease-in-out infinite; }
+.progress-fill.done { background: #52c41a; }
+@keyframes progress-anim { 0%{width:20%} 50%{width:75%} 100%{width:20%} }
+.generating-animation { display: flex; align-items: center; gap: 3px; }
+.gen-dot { width: 5px; height: 5px; border-radius: 50%; background: #d46b08; animation: gen-bounce 1.2s infinite; }
+.gen-dot:nth-child(2) { animation-delay: 0.2s; }
+.gen-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes gen-bounce { 0%,80%,100%{transform:scale(0.6);opacity:0.5} 40%{transform:scale(1);opacity:1} }
+.content-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f8fafc; }
+.content-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 16px 20px 0px 20px; }
+.integrated-order-details-card {
+background: white;
+border-radius: 8px;
+padding: 12px 14px;
+margin-bottom: 10px;
+flex-shrink: 0;
+border: 1px solid #eef0f6;
+box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.integrated-details-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+border-bottom: 1px solid #f1f5f9;
+padding-bottom: 8px;
+margin-bottom: 8px;
+}
+.order-detail-grid-wrap { overflow-x: auto; }
+.order-detail-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 6px 10px; min-width: 780px; }
+.detail-item label { font-size: 10px; color: #94a3b8; margin-bottom: 1px; display: block; }
+.detail-item .value { font-size: 12px; color: #1e293b; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-item .value.link { color: #5c5cff; cursor: pointer; }
+.detail-item .value.highlight { color: #ff7a00; font-weight: 700; }
+.detail-item .value[title]:hover { overflow: visible; white-space: normal; word-break: break-all; }
+.bom-scroll-container { flex: 1; overflow-y: auto; padding-bottom: 24px; padding-right: 2px; }
+.bom-section { background: white; border-radius: 8px; padding: 16px; }
+.bom-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.bom-title { font-size: 14px; font-weight: 700; color: #1a1a2e; display: flex; align-items: center; gap: 8px; }
+.bom-meta { font-size: 12px; color: #888; font-weight: 400; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; display: none; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: white; border-radius: 12px; padding: 24px; width: 460px; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.18); animation: modal-in 0.22s ease; }
+@keyframes modal-in { from{transform:scale(0.95) translateY(-8px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
+.modal-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.modal-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.modal-icon.warning { background: #fff7e6; }
+.modal-icon.info { background: #e6f7ff; }
+.modal-icon.success { background: #f6ffed; }
+.modal-icon.danger { background: #fff1f0; }
+.modal-title { font-size: 15px; font-weight: 700; color: #1a1a2e; margin-bottom: 4px; }
+.modal-desc { font-size: 13px; color: #666; line-height: 1.6; }
+.modal-body { margin-bottom: 20px; }
+.modal-option { border: 2px solid #f0f0f0; border-radius: 8px; padding: 11px 13px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: flex-start; gap: 10px; }
+.modal-option:hover { border-color: #d0d0ff; background: #fafafe; }
+.modal-option.selected { border-color: #5c5cff; background: #f0f0ff; }
+.modal-option input[type=radio] { border-color: #ff7a00; accent-color: #5c5cff; }
+.modal-option-title { font-size: 13px; font-weight: 600; color: #1a1a2e; }
+.modal-option-desc { font-size: 12px; color: #888; margin-top: 2px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.modal-btn { padding: 8px 20px; border-radius: 7px; font-size: 13px; cursor: pointer; border: 1px solid; font-weight: 500; transition: all 0.2s; }
+.modal-btn:hover { transform: translateY(-1px); }
+.modal-btn.cancel { background: white; border-color: #d9d9d9; color: #555; }
+.modal-btn.confirm { background: #5c5cff; border-color: #5c5cff; color: white; }
+.modal-btn.warning { background: #faad14; border-color: #faad14; color: white; }
+.modal-btn.danger { background: #ff4d4f; border-color: #ff4d4f; color: white; }
+.context-menu { position: fixed; background: white; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.13); padding: 6px 0; z-index: 999; min-width: 180px; display: none; }
+.context-menu.show { display: block; animation: menu-in 0.15s ease; }
+.context-item { padding: 8px 16px; cursor: pointer; font-size: 13px; color: #333; display: flex; align-items: center; gap: 8px; transition: background 0.15s; }
+.context-item:hover { background: #f5f5f5; }
+.context-item.danger { color: #ff4d4f; }
+.context-item.danger:hover { background: #fff1f0; }
+.context-divider { height: 1px; background: #f0f0f0; margin: 4px 0; }
+.toast-container { position: fixed; top: 64px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+.toast { background: white; border-radius: 8px; padding: 11px 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.13); display: flex; align-items: center; gap: 10px; font-size: 13px; min-width: 270px; animation: toast-in 0.3s ease; border-left: 4px solid; }
+@keyframes toast-in { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+.toast.success { border-color: #52c41a; }
+.toast.warning { border-color: #faad14; }
+.toast.info { border-color: #1890ff; }
+.toast.error { border-color: #ff4d4f; }
+.toast-content { flex: 1; }
+.toast-title { font-weight: 600; color: #1a1a2e; }
+.toast-msg { font-size: 11px; color: #888; margin-top: 2px; }
+.toast-close { color: #ccc; cursor: pointer; font-size: 15px; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+.bom-matrix-item {
+background: white;
+border: 1px solid #eef0f6;
+border-radius: 8px;
+padding: 16px;
+margin-bottom: 16px;
+}
+.bom-matrix-item:last-child {
+margin-bottom: 0px;
+}
+.bom-item-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+margin-bottom: 10px;
+}
+.bom-badge {
+width: 20px;
+height: 20px;
+background: #5c5cff;
+color: white;
+border-radius: 50%;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+font-size: 11px;
+font-weight: 700;
+margin-right: 8px;
+}
+.bom-badge.green {
+background: #10b981;
+}
+.bom-item-title {
+font-size: 13px;
+font-weight: 700;
+color: #1a1a2e;
+}
+.bom-cat-title {
+display: flex;
+align-items: center;
+gap: 6px;
+font-size: 11px;
+font-weight: 700;
+margin-bottom: 6px;
+margin-left: 4px;
+}
+.bom-cat-title.purple { color: #5c5cff; }
+.bom-cat-title.green { color: #10b981; }
+.bom-cat-title.orange { color: #f59e0b; }
+.bom-cat-dot {
+width: 6px;
+height: 6px;
+border-radius: 50%;
+}
+.bom-cat-dot.purple { background: #5c5cff; }
+.bom-cat-dot.green { background: #10b981; }
+.bom-cat-dot.orange { background: #f59e0b; }
+.bom-table-wrap {
+border: 1px solid #eef0f6;
+border-radius: 6px;
+overflow: hidden;
+margin-bottom: 14px;
+background: white;
+}
+.bom-grid {
+display: grid;
+border-bottom: 1px solid #eef0f6;
+}
+.bom-grid:last-child {
+border-bottom: none;
+}
+.bom-th {
+font-size: 11px;
+color: #8894ab;
+font-weight: 500;
+padding: 6px 10px;
+border-right: 1px solid #eef0f6;
+}
+.bom-th:last-child {
+border-right: none;
+}
+.bom-td {
+font-size: 12px;
+font-weight: 700;
+color: #334155;
+padding: 8px 10px;
+border-right: 1px solid #eef0f6;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+transition: all 0.1s ease-in-out;
+}
+.bom-td:last-child {
+border-right: none;
+}
+.bom-td.text-blue {
+color: #5c5cff;
+}
+.bom-td.font-normal {
+font-weight: 500;
+white-space: normal;
+word-break: break-all;
+}
+.bom-td.cell-error {
+background: #fff1f0;
+color: #cf1322;
+font-weight: 600;
+font-size: 11px;
+position: relative;
+}
+.bom-td.cell-error::before {
+content: '⚠';
+margin-right: 3px;
+font-size: 10px;
+}
+.bom-td[contenteditable="true"] {
+cursor: text;
+transition: background 0.15s, box-shadow 0.15s;
+}
+.bom-td[contenteditable="true"]:hover {
+background: #f8faff;
+}
+.bom-td[contenteditable="true"]:focus {
+outline: 2px solid #5c5cff;
+outline-offset: -2px;
+background: #fff;
+box-shadow: 0 0 0 3px rgba(92,92,255,0.12);
+}
+.bom-td.cell-edited {
+background: #fffbe6 !important;
+border-color: #ffe58f !important;
+}
+</style>
+</head>
+<body>
+<!-- 顶部导航 -->
+<div class="topbar">
+<div class="topbar-logo">
+<div class="icon">⚙</div>
+智能 BOM 平台
+</div>
+<div class="topbar-right">
+<span><span class="status-dot"></span>服务正常</span>
+<span>规则库 v2.4.1</span>
+<div class="avatar">张</div>
+</div>
+</div>
+<!-- 左侧边栏 -->
+<div class="sidebar">
+<div class="sidebar-section">
+<div class="sidebar-label">快捷入口</div>
+<div class="sidebar-item" style="display:none">工作台</div>
+<div class="sidebar-item active">⚡BOM 生成 <span class="badge">2</span></div>
+<div class="sidebar-item" style="display:none">BOM 比对 <span class="badge orange">5</span></div>
+</div>
+<div class="sidebar-section">
+<div class="sidebar-label">数据管理</div>
+<div class="sidebar-item" style="display:none">历史记录</div>
+</div>
+<div class="sidebar-section">
+<div class="sidebar-label">系统配置</div>
+<div class="sidebar-item" style="display:none">规则配置</div>
+</div>
+</div>
+<!-- 主内容区 -->
+<div class="main">
+<!-- 订单面板 -->
+<div class="order-panel">
+<div class="panel-header">
+<div class="panel-title-row">
+<div class="panel-title">
+ERP 同步订单列表
+<span class="count-badge">24 条</span>
+</div>
+<button class="more-btn" onclick="toggleMoreMenu(event)">更多</button>
+</div>
+<div class="sync-status-bar" id="syncStatusBar">
+<button id="globalGenControlBtn" class="pause-resume-btn" style="width: 100%; justify-content: center; background: #5c5cff; border-color: #5c5cff; color: white;" onclick="toggleGlobalGeneration(event)">自动生成</button>
+</div>
+</div>
+<!-- 搜索 -->
+<div class="search-bar">
+<div class="search-wrap">
+<span class="search-icon">🔍</span>
+<input type="text" class="search-input" placeholder="搜索订单号/风机型号..." oninput="handleSearch(this)">
+</div>
+</div>
+<!-- 筛选标签 -->
+<div class="filter-tabs">
+<div class="filter-tab active" onclick="setFilter('all', this)">全部</div>
+<div class="filter-tab" onclick="setFilter('done', this)">已完成</div>
+<div class="filter-tab" onclick="setFilter('error', this)">异常</div>
+<div class="filter-tab" onclick="setFilter('generating', this)">生成中</div>
+<div class="filter-tab" onclick="setFilter('queue', this)">队列中</div>
+<div class="filter-tab" onclick="setFilter('paused', this)">暂停</div>
+</div>
+<!-- 批量操作栏 -->
+<div class="bulk-action-bar" id="bulkActionBar">
+<div class="bulk-info">
+<input type="checkbox" id="selectAllCheck" onchange="toggleSelectAll()" style="accent-color:#5c5cff">
+已选 <strong id="selectedCount">0</strong> 条
+</div>
+<div class="bulk-btns">
+<button class="ctrl-btn batch-gen" onclick="batchGenerate()">▶批量生成</button>
+<button class="ctrl-btn batch-skip" onclick="openModal('batchSkipModal')">⏩跳过</button>
+<button class="ctrl-btn clear-sel" onclick="clearSelection()">✕</button>
+</div>
+</div>
+<!-- 订单列表容器 -->
+<div class="order-list" id="order-list-items"></div>
+</div>
+<!-- 右侧内容区 -->
+<div class="content-panel">
+<div class="content-body">
+<!-- 订单详情卡片 -->
+<div class="integrated-order-details-card">
+<div class="integrated-details-header">
+<div style="display: flex; align-items: center; gap: 12px;">
+<span style="font-size: 15px; font-weight: 700; color: #1e293b;" id="detail-order-id">订单详情 SO-20260316-0041</span>
+<div class="order-status status-generating" id="detail-order-status" style="padding: 3px 10px; font-size: 11px;">
+<div class="generating-animation" id="detail-anim-dots" style="margin-right: 4px;">
+<div class="gen-dot"></div>
+<div class="gen-dot"></div>
+<div class="gen-dot"></div>
+</div>
+<span id="detail-status-text">生成中</span>
+</div>
+</div>
+</div>
+<!-- 详情字段 -->
+<div class="order-detail-grid-wrap">
+<div class="order-detail-grid">
+<div class="detail-item">
+<label>序号</label>
+<div class="value" id="spec-seq">1</div>
+</div>
+<div class="detail-item">
+<label>往来单位</label>
+<div class="value" id="spec-partner" title="广东伟业装饰工程有限公司">广东伟业装饰工程有限公司</div>
+</div>
+<div class="detail-item">
+<label>项目名称</label>
+<div class="value" id="spec-project-name">义乌万达</div>
+</div>
+<div class="detail-item">
+<label>营销公司</label>
+<div class="value" id="spec-company">亿利达</div>
+</div>
+<div class="detail-item">
+<label>设备编号</label>
+<div class="value" id="spec-device-id">PF-B2-01</div>
+</div>
+<div class="detail-item">
+<label>风量</label>
+<div class="value" id="spec-air-volume">8000</div>
+</div>
+<div class="detail-item">
+<label>全压</label>
+<div class="value" id="spec-total-pressure">—</div>
+</div>
+<div class="detail-item">
+<label>静压</label>
+<div class="value" id="spec-static-pressure">285</div>
+</div>
+<div class="detail-item">
+<label>风机转速</label>
+<div class="value" id="spec-speed">1220</div>
+</div>
+<div class="detail-item">
+<label>风机型号</label>
+<div class="value link" id="spec-fan-model">CB355D(E)-R</div>
+</div>
+<div class="detail-item">
+<label>电机功率-极数</label>
+<div class="value highlight" id="spec-power">pt2.2/4</div>
+</div>
+<div class="detail-item">
+<label>设备重量</label>
+<div class="value" id="spec-weight">187</div>
+</div>
+<div class="detail-item">
+<label>数量</label>
+<div class="value" id="spec-qty">1</div>
+</div>
+<div class="detail-item">
+<label>配件品牌</label>
+<div class="value link" id="spec-brand">uangxin-I</div>
+</div>
+<div class="detail-item">
+<label>配件</label>
+<div class="value" id="spec-accessory">xb3</div>
+</div>
+<div class="detail-item">
+<label>结构</label>
+<div class="value" id="spec-structure">A2</div>
+</div>
+<div class="detail-item">
+<label>电机基座号</label>
+<div class="value" id="spec-motor-base">Y100L</div>
+</div>
+<div class="detail-item">
+<label>皮带（sx或optibelt）</label>
+<div class="value" id="spec-belt">sx</div>
+</div>
+<div class="detail-item">
+<label>皮带轮/锥套（xpt或wot）</label>
+<div class="value" id="spec-pulley">xpt</div>
+</div>
+</div>
+</div>
+</div>
+<!-- BOM 独立可滚动区 -->
+<div class="bom-scroll-container">
+<div class="bom-section" style="background: transparent; padding: 0;">
+<div class="bom-header" style="background: #ffffff; padding: 14px 16px; border-radius: 8px 8px 0 0; border: 1px solid #eef0f6; border-bottom: none; margin-bottom: 0;">
+<div class="bom-title" style="font-size: 14px;">BOM 物料清单 <span class="bom-meta" id="bom-summary-meta" style="color: #8894ab; font-size: 12px; font-weight: normal; margin-left: 6px;">共 8 条 · 生成耗时 1.2s</span></div>
+<div style="display:flex; gap:8px">
+<button class="btn" style="padding: 5px 12px; font-size: 12px; border-radius: 4px; background: #5c5cff; border-color: #5c5cff; color: white;" onclick="showToast('info','推送中','正在向 ERP 推送 BOM 数据...')">推送至 ERP</button>
+<button class="btn btn-default" style="padding: 5px 12px; font-size: 12px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;" onclick="showToast('success', '复制成功', 'BOM 完整技术参数已成功复制到剪贴板')"> 📋复制</button>
+<button class="btn btn-success" style="padding: 5px 14px; font-size: 12px; border-radius: 4px; background: #00bda6; border-color: #00bda6; display: inline-flex; align-items: center; gap: 4px;" onclick="showToast('success', '导出成功', 'BOM 物料数据已生成标准 Excel 清单')"> 📥导出</button>
+</div>
+</div>
+<!-- 清单内容面板 -->
+<div style="background: #ffffff; border: 1px solid #eef0f6; border-top: none; padding: 16px; border-radius: 0 0 8px 8px;">
+<!-- BOM 表 1：亿利达系统/华德系统 -->
+<div class="bom-matrix-item">
+<div class="bom-item-header">
+<div>
+<span class="bom-badge">1</span>
+<span class="bom-item-title" id="bom-item-top-title">亿利达系统（YLD001)/华德系统（YLD004)</span>
+</div>
+</div>
+<div class="bom-cat-title purple">
+<span class="bom-cat-dot purple"></span>
+订单信息
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: repeat(6, 1fr); background: #f6f7fc;">
+<div class="bom-th">客户序号</div>
+<div class="bom-th">风量</div>
+<div class="bom-th">全压</div>
+<div class="bom-th">静压</div>
+<div class="bom-th">电机功率</div>
+<div class="bom-th">转速</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: repeat(6, 1fr); background: white;">
+<div class="bom-td" id="bom-val-1" contenteditable="true">1</div>
+<div class="bom-td" id="bom-val-2" contenteditable="true">1600</div>
+<div class="bom-td" id="bom-val-3" contenteditable="true">0</div>
+<div class="bom-td" id="bom-val-4" contenteditable="true">200</div>
+<div class="bom-td text-blue" id="bom-val-5" contenteditable="true">bp0.37/4</div>
+<div class="bom-td" id="bom-val-6" contenteditable="true">1355</div>
+</div>
+</div>
+<div class="bom-cat-title green">
+<span class="bom-cat-dot green"></span>
+亿利达系统（YLD001)/华德系统（YLD004)主品号
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: 1.5fr 1.5fr 2.5fr 5.5fr; background: #f2faf6;">
+<div class="bom-th">自动生成主品号</div>
+<div class="bom-th">编码</div>
+<div class="bom-th">品名</div>
+<div class="bom-th">规格</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: 1.5fr 1.5fr 2.5fr 5.5fr; background: white;">
+<div class="bom-td" id="bom-val-7" contenteditable="true">—</div>
+<div class="bom-td font-normal" id="bom-val-8" contenteditable="true">141601011</div>
+<div class="bom-td" id="bom-val-9" contenteditable="true">CB7-7T (B) 箱式风机 (B 版) xb2</div>
+<div class="bom-td font-normal" style="font-size: 11px; color:#475569; line-height: 1.3;" id="bom-val-10" contenteditable="true">A1/JLEM/bp0.37/4[Y71]/SPZ112/1610-14/SPZ112/1610-20/SPZ1120/2/xb2</div>
+</div>
+</div>
+<div class="bom-cat-title orange">
+<span class="bom-cat-dot orange"></span>
+亿利达系统（YLD001)/华德系统（YLD004)零部件
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: repeat(6, 1fr); background: #fef9f2;">
+<div class="bom-th">零件 1(电机)</div>
+<div class="bom-th">零件 2(风机部)</div>
+<div class="bom-th">零件 3(科技主品)</div>
+<div class="bom-th">备用零件 1</div>
+<div class="bom-th">备用零件 2</div>
+<div class="bom-th">备用零件 3</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: repeat(6, 1fr); background: white;">
+<div class="bom-td text-blue" id="bom-val-11" contenteditable="true">30410301022</div>
+<div class="bom-td" id="bom-val-12" contenteditable="true">####</div>
+<div class="bom-td" id="bom-val-13" contenteditable="true">—</div>
+<div class="bom-td" id="bom-val-14" contenteditable="true">—</div>
+<div class="bom-td" id="bom-val-15" contenteditable="true">—</div>
+<div class="bom-td" id="bom-val-16" contenteditable="true">—</div>
+</div>
+</div>
+<div style="display: none;">
+<span id="bom-item-top-type">外购</span>
+<span id="bom-item-top-qty">× 2 台</span>
+<div id="bom-item-top-desc">A1</div>
+<span id="bom-foot-unit">台</span>
+<span id="bom-foot-mol">1</span>
+<span id="bom-foot-source">电机 Sheet</span>
+<span id="bom-foot-key">亿利达</span>
+</div>
+</div>
+<!-- BOM 表 2：科技系统 -->
+<div class="bom-matrix-item" style="border-top: 1.5px dashed #eef0f6; padding-top: 20px;">
+<div class="bom-item-header">
+<div>
+<span class="bom-badge green" style="background:#10b981">2</span>
+<span class="bom-item-title" id="bom2-item-top-title">科技系统（YLD005)</span>
+</div>
+</div>
+<div class="bom-cat-title purple">
+<span class="bom-cat-dot purple"></span>
+科技系统（YLD005)主品号
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: 2fr 3.5fr 5.5fr; background: #f6f7fc;">
+<div class="bom-th">编码</div>
+<div class="bom-th">品名</div>
+<div class="bom-th">规格</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: 2fr 3.5fr 5.5fr; background: white;">
+<div class="bom-td" id="bom2-r1-1" contenteditable="true">91412111418</div>
+<div class="bom-td font-normal" style="font-weight:700" id="bom2-r1-2" contenteditable="true">CBF355D 消防排烟箱式风机(A 版)部</div>
+<div class="bom-td font-normal text-slate-600" style="font-size: 11px; line-height:1.3;" id="bom2-r1-3" contenteditable="true">A42/Y100L/SPZ90/1610-28/SPZ160/2012-35/SPZ1060/2/电机防雨罩</div>
+</div>
+</div>
+<div class="bom-cat-title green">
+<span class="bom-cat-dot green"></span>
+科技系统（YLD005)零部件
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: repeat(7, 1fr); background: #f2faf6;">
+<div class="bom-th">零件 1(箱体）</div>
+<div class="bom-th">零件 2（风机部）</div>
+<div class="bom-th">零件 3（电机皮带轮）</div>
+<div class="bom-th">零件 4（电机锥套）</div>
+<div class="bom-th">零件 5（风机皮带轮）</div>
+<div class="bom-th">零件 6（风机锥套）</div>
+<div class="bom-th">零件 7(电机防雨罩）</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: repeat(7, 1fr); background: white;">
+<div class="bom-td text-blue" id="bom2-r2-1" contenteditable="true">2.49906E+14</div>
+<div class="bom-td" id="bom2-r2-2" contenteditable="true">9120214851200</div>
+<div class="bom-td" id="bom2-r2-3" contenteditable="true">306042091</div>
+<div class="bom-td" id="bom2-r2-4" contenteditable="true">307160029</div>
+<div class="bom-td" id="bom2-r2-5" contenteditable="true">306042161</div>
+<div class="bom-td" id="bom2-r2-6" contenteditable="true">307200036</div>
+<div class="bom-td" id="bom2-r2-7" contenteditable="true">241843100000</div>
+</div>
+</div>
+<div class="bom-cat-title orange">
+<span class="bom-cat-dot orange"></span>
+科技系统（YLD005)零部件（外协辅助及辅料包）
+</div>
+<div class="bom-table-wrap">
+<div class="bom-grid" style="grid-template-columns: 1.2fr 1.5fr 2.5fr 1.6fr 1.6fr 1.6fr 2fr; background: #fef9f2;">
+<div class="bom-th">零件 9（皮带轮罩）-编码</div>
+<div class="bom-th">零件 9（皮带轮罩）-品名</div>
+<div class="bom-th">零件 9（皮带轮罩）-规格</div>
+<div class="bom-th">零件 10（皮带）-品名/数量</div>
+<div class="bom-th">电机紧固件包-品名/数量</div>
+<div class="bom-th">风机紧固件包-品名/数量</div>
+<div class="bom-th">电机防雨罩紧固件包-品名/数量</div>
+</div>
+<div class="bom-grid" style="grid-template-columns: 1.2fr 1.5fr 2.5fr 1.6fr 1.6fr 1.6fr 2fr; background: white;">
+<div class="bom-td" id="bom2-r3-1" contenteditable="true">2418872</div>
+<div class="bom-td font-normal" style="font-size:11px;" id="bom2-r3-2" contenteditable="true">CBF355D 皮带轮罩</div>
+<div class="bom-td font-normal text-slate-600" style="font-size: 11px; line-height: 1.3;" id="bom2-r3-3" contenteditable="true">B 型（Φ=260/Φ=200/1=972/L2=610/H=80）</div>
+<div class="bom-td font-normal text-blue" style="font-size:11px;" id="bom2-r3-4" contenteditable="true">305051061 / 2</div>
+<div class="bom-td font-normal" style="font-size:11px;" id="bom2-r3-5" contenteditable="true">370400014 / 1</div>
+<div class="bom-td font-normal" style="font-size:11px;" id="bom2-r3-6" contenteditable="true">370425045 / 1</div>
+<div class="bom-td text-gray-400" id="bom2-r3-7" contenteditable="true">—</div>
+</div>
+</div>
+<div style="display: none;">
+<span id="bom2-item-top-type">自制</span>
+<span id="bom2-item-top-qty">× 1 台</span>
+<div id="bom2-item-top-desc">A42</div>
+<span id="bom2-foot-source">箱体 Sheet</span>
+<span id="bom2-foot-key">A42</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 模态框 -->
+<div class="modal-overlay" id="regenModal">
+<div class="modal">
+<div class="modal-header">
+<div class="modal-icon info">ℹ</div>
+<div>
+<div class="modal-title">重新生成 BOM</div>
+<div class="modal-desc">将清除当前结果并重新生成，请选择生成方式。</div>
+</div>
+</div>
+<div class="modal-body">
+<label class="modal-option selected" onclick="selectOpt(this)">
+<input type="radio" name="regenMode" checked>
+<div>
+<div class="modal-option-title">使用最新规则重新生成</div>
+<div class="modal-option-desc">应用当前规则库 v2.4.1 重新匹配</div>
+</div>
+</label>
+<label class="modal-option" onclick="selectOpt(this)">
+<input type="radio" name="regenMode">
+<div>
+<div class="modal-option-title">指定历史规则版本</div>
+<div class="modal-option-desc">选择历史规则版本进行对比验证</div>
+</div>
+</label>
+</div>
+<div class="modal-footer">
+<button class="modal-btn cancel" onclick="closeModal('regenModal')">取消</button>
+<button class="modal-btn confirm" onclick="showToast('info','正在重新生成','已加入重新生成队列');closeModal('regenModal')">确认重新生成</button>
+</div>
+</div>
+</div>
+<div class="modal-overlay" id="priorityModal">
+<div class="modal">
+<div class="modal-header">
+<div class="modal-icon info">⬆</div>
+<div>
+<div class="modal-title">调整生成优先级</div>
+<div class="modal-desc">当前队列排产解析中。</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="modal-btn cancel" onclick="closeModal('priorityModal')">取消</button>
+<button class="modal-btn confirm" onclick="showToast('success','优先级已调整','已置顶');closeModal('priorityModal')">确认</button>
+</div>
+</div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+<script>
+let currentFilter = 'all';
+let selectedOrderId = 'SO-20260316-0041';
+let searchKeyword = '';
+const ordersState = [
+  { id: 'SO-20260316-0041', model: 'SYQS800C / LG180', company: '亿利达', qty: 2, spec: 'bp22/4', status: 'paused', progress: 65, time: 1710582000000 },
+  { id: 'SO-20260316-0042', model: 'SYQS630C / LG160', company: '华德', qty: 4, spec: 'bp15/4', status: 'paused', progress: 0, time: 1710582100000 },
+  { id: 'SO-20260316-0043', model: 'SYQS500C / LG140', company: '科技', qty: 1, spec: 'bp11/4', status: 'paused', progress: 0, time: 1710582200000 },
+  { id: 'SO-20260316-0040', model: 'SYQS400C / LG120', company: '华德', qty: 3, spec: 'bp11/2', status: 'error', progress: 0, errorMsg: '规则匹配失败：bp11/2 找不到电机规格', time: 1710582300000 },
+  { id: 'SO-20260316-0039', model: 'SYQS800C / LG180', company: '亿利达', qty: 3, spec: 'bp22/4', status: 'done', progress: 100, time: 1710582400000 }
+];
+const bomDataMap = {
+  'SO-20260316-0041': {
+    title: '订单详情 SO-20260316-0041', statusText: '生成中', statusClass: 'order-status status-generating', showDots: true,
+    specs: ['1', '广东伟业装饰工程有限公司', '义乌万达', '亿利达', 'PF-B2-01', '8000', '—', '285', '1220', 'CB355D(E)-R', 'pt2.2/4', '187', '1', 'uangxin-I', 'xb3', 'A2', 'Y100L', 'sx', 'xpt'],
+    bomTop: { title: '亿利达系统（YLD001)/华德系统（YLD004)', type: '外购', qty: '× 2 台', desc: 'A1 · JLEM 品牌' },
+    bomVals: ['1', '1600', '0', '200', 'bp0.37/4', '1355', '—', '141601011', 'CB7-7T (B) 箱式风机(B 版) xb2', 'A1/JLEM/bp0.37/4[Y71]/SPZ112/1610-14/SPZ112/1610-20/SPZ1120/2/xb2', '30410301022', '####', '—', '—', '—', '—'],
+    foot: { unit: '台', mol: '1', source: '电机 Sheet', key: '亿利达+JLEM+bp0.37/4' },
+    bom2Top: { title: '科技系统（YLD005)', type: '自制', qty: '× 1 台', desc: 'YLD005 工艺' },
+    bom2Vals: ['91412111418', 'CBF355D 消防排烟箱式风机(A 版) 部', 'A42/Y100L/SPZ90/1610-28/SPZ160/2012-35/SPZ1060/2/电机防雨罩', '2.49906E+14', '9120214851200', '306042091', '307160029', '306042161', '307200036', '241843100000', '2418872', 'CBF355D 皮带轮罩', 'B 型（Φ=260/Φ=200/1=972/L2=610/H=80）', '305051061 / 2', '370400014 / 1', '370425045 / 1', '—'],
+    foot2: { source: '箱体钣金 Sheet', key: 'A42+Y100L+SPZ90' }
+  },
+  'SO-20260316-0042': {
+    title: '订单详情 SO-20260316-0042', statusText: '队列中', statusClass: 'order-status status-queue', showDots: false,
+    specs: ['2', '上海建工集团', '徐汇数据中心', '华德', 'PF-A3-02', '15,500', '1,800', '200', '1,450', 'SYQS630C', 'bp15/4', '245', '4', 'JLEM', '双进风阀', 'B45', 'Y132M', 'optibelt', 'wot'],
+    bomTop: { title: '亿利达系统（YLD001)/华德系统（YLD004)', type: '外购', qty: '× 4 台', desc: 'YE3-200L-4' },
+    bomVals: ['2', '2400', '10', '350', 'bp15/4', '1450', '—', '141602055', 'YE3-200L4-JL 三相异步电机', 'YE3-200L-4/JLEM/bp15/4/SPZ112-14/SPZ112-20/SPZ1120/2', '30410301025', '####', '—', '—', '—', '—'],
+    foot: { unit: '台', mol: '1', source: '电机 Sheet', key: '华德+JLEM+bp15/4' },
+    bom2Top: { title: '科技系统（YLD005)', type: '自制', qty: '× 4 套', desc: 'YLD005 工艺' },
+    bom2Vals: ['91412111422', 'CBF355D 消防箱式风机自制传动部', 'B45/Y132M/SPZ112/2010-32/SPZ180/2012-40/SPZ1120/2/防爆罩', '2.52003E+14', '9120214851410', '306042112', '307160032', '306042180', '307200040', '241843100050', '2418875', 'CBF355D 增强轮罩', 'C 型（Φ=300/Φ=250/1=1120/L2=650/H=90）', '305051068 / 3', '370400018 / 1', '370425049 / 1', '370412110 / 1'],
+    foot2: { source: '精加工主轴 Sheet', key: 'B45+Y132M+SPZ112' }
+  },
+  'SO-20260316-0043': {
+    title: '订单详情 SO-20260316-0043', statusText: '队列中', statusClass: 'order-status status-queue', showDots: false,
+    specs: ['3', '松江建设发展', '松江科技产业园', '科技', 'PF-C1-03', '9,800', '1,200', '—', '1,450', 'SYQS500C', 'bp11/4', '156', '1', 'JLEM', '消音器', 'A40', 'Y90L', 'sx', 'xpt'],
+    bomTop: { title: '亿利达系统（YLD001)/华德系统（YLD004)', type: '自制', qty: '× 1 根', desc: 'SQ800C-LG180' },
+    bomVals: ['3', '980', '0', '120', 'bp11/4', '1420', '—', '141603099', 'SQ800LGSHAFT 风机轴', 'A1/JLEM/bp11/4[Y71]/SPZ112/1610-14/SPZ112/1610-20', '30410301099', '####', '—', '—', '—', '—'],
+    foot: { unit: '根', mol: '1', source: '机轴 Sheet', key: '科技+JLEM+bp11/4' },
+    bom2Top: { title: '科技系统（YLD005)', type: '自制', qty: '× 1 台', desc: 'YLD005 工艺' },
+    bom2Vals: ['91412111401', 'CBF355D 防爆排烟风机机部', 'A40/Y90L/SPZ80/1610-20/SPZ140/2012-30/SPZ1060/2/防爆保护', '2.48101E+14', '9120214850800', '306042080', '307160020', '306042140', '307200030', '241843100000', '2418872', 'CBF355D 皮带轮罩', 'B 型（Φ=260/Φ=200/1=972/L2=610/H=80）', '305051061 / 2', '370400014 / 1', '370425045 / 1', '—'],
+    foot2: { source: '防爆组件 Sheet', key: 'A40+Y90L+SPZ80' }
+  },
+  'SO-20260316-0040': {
+    title: '订单详情 SO-20260316-0040', statusText: '生成异常', statusClass: 'order-status status-error', showDots: false,
+    specs: ['4', '深圳鹏城机电', '龙岗工业中心', '华德', 'PF-D4-04', '6,500', '1,000', '—', '960', 'SYQS400C', 'bp11/2', '—', '3', '—', '—', 'C30', '—', '—', '—'],
+    bomTop: { title: '亿利达系统（YLD001)/华德系统（YLD004)', type: '外购', qty: '× 3 台', desc: 'C30 · 规则匹配异常' },
+    bomVals: ['4', '650', '0', '100', 'ERROR:bp11/2电机规格未找到', '960', '—', 'ERROR:主品号生成失败', 'ERROR:品名生成失败', 'ERROR:规格生成失败', 'ERROR:电机零件未匹配', '####', '—', '—', '—', '—'],
+    bomErrors: { 4: '电机规格匹配失败', 7: '主品号生成失败', 8: '品名生成失败', 9: '规格生成失败', 10: '电机零件未匹配' },
+    foot: { unit: '台', mol: '—', source: '电机 Sheet', key: '华德+bp11/2(异常)' },
+    bom2Top: { title: '科技系统（YLD005)', type: '自制', qty: '× 3 台', desc: 'YLD005 工艺(部分异常)' },
+    bom2Vals: ['ERROR:编码生成失败', 'ERROR:品名生成失败', 'ERROR:规格生成失败', 'ERROR:箱体零件未匹配', '9120214850800', '306042080', '307160020', '306042140', '307200030', '241843100000', '2418872', 'CBF355D 皮带轮罩', 'B 型（Φ=260/Φ=200/1=972/L2=610/H=80）', '305051061 / 2', '370400014 / 1', '370425045 / 1', '—'],
+    bom2Errors: { 0: '编码生成失败', 1: '品名生成失败', 2: '规格生成失败', 3: '箱体零件未匹配' },
+    foot2: { source: '箱体钣金 Sheet', key: 'C30(异常)' }
+  },
+  'SO-20260316-0039': {
+    title: '订单详情 SO-20260316-0039', statusText: '已完成', statusClass: 'order-status status-done', showDots: false,
+    specs: ['5', '浙江中建设备', '杭州湾产业园', '亿利达', 'PF-E5-05', '22,000', '2,300', '—', '1,320', 'SYQS800C', 'bp22/4', '210', '3', 'JLEM', '电机防雨罩', 'A1', 'Y100L', 'sx', 'xpt'],
+    bomTop: { title: '亿利达系统（YLD001)/华德系统（YLD004)', type: '外购', qty: '× 3 台', desc: 'A1 · JLEM 品牌' },
+    bomVals: ['5', '2200', '0', '230', 'bp22/4', '1320', '—', '141601011', 'CB7-7T (B) 箱式风机(B 版) xb2', 'A1/JLEM/bp22/4[Y100L]/SPZ112/1610-14/SPZ112/1610-20/SPZ1120/2/xb2', '30410301022', '####', '—', '—', '—', '—'],
+    foot: { unit: '台', mol: '1', source: '电机 Sheet', key: '亿利达+JLEM+bp22/4' },
+    bom2Top: { title: '科技系统（YLD005)', type: '自制', qty: '× 3 台', desc: 'YLD005 工艺' },
+    bom2Vals: ['91412111418', 'CBF355D 消防排烟箱式风机(A 版) 部', 'A1/Y100L/SPZ90/1610-28/SPZ160/2012-35/SPZ1060/2/电机防雨罩', '2.49906E+14', '9120214851200', '306042091', '307160029', '306042161', '307200036', '241843100000', '2418872', 'CBF355D 皮带轮罩', 'B 型（Φ=260/Φ=200/1=972/L2=610/H=80）', '305051061 / 2', '370400014 / 1', '370425045 / 1', '—'],
+    foot2: { source: '箱体钣金 Sheet', key: 'A1+Y100L+SPZ90' }
+  }
+};
+function toggleGlobalGeneration(event) {
+  if (event) event.stopPropagation();
+  const btn = document.getElementById('globalGenControlBtn');
+  const isAuto = btn.textContent === '自动生成';
+  if (isAuto) {
+    btn.textContent = '暂停生成';
+    btn.style.background = '#ff7a00';
+    btn.style.borderColor = '#ff7a00';
+    const pendingOrders = ordersState.filter(item => item.status !== 'done' && item.status !== 'error');
+    if (pendingOrders.length > 0) {
+      pendingOrders.sort((a, b) => a.time - b.time);
+      pendingOrders[0].status = 'generating';
+      pendingOrders[0].progress = 30;
+      for (let i = 1; i < pendingOrders.length; i++) {
+        pendingOrders[i].status = 'queue';
+        pendingOrders[i].progress = 0;
+      }
+    }
+    showToast('success', '自动生成排产中', '已筛选最早的同步单优先处理，其余单转为排队状态');
+  } else {
+    btn.textContent = '自动生成';
+    btn.style.background = '#5c5cff';
+    btn.style.borderColor = '#5c5cff';
+    ordersState.forEach(item => {
+      if (item.status === 'generating' || item.status === 'queue') {
+        item.status = 'paused';
+      }
+    });
+    showToast('warning', '生产已暂停', '当前进行中与队列排队的生产任务已被暂缓');
+  }
+  renderOrderList();
+  selectOrderById(selectedOrderId);
+}
+function renderOrderList() {
+  const container = document.getElementById('order-list-items');
+  container.innerHTML = '';
+  let filtered = ordersState.filter(item => {
+    if (currentFilter === 'all') return true;
+    return item.status === currentFilter;
+  });
+  if (searchKeyword.trim()) {
+    filtered = filtered.filter(item => {
+      return item.id.toLowerCase().includes(searchKeyword.toLowerCase()) || item.model.toLowerCase().includes(searchKeyword.toLowerCase());
+    });
+  }
+  filtered.forEach(item => {
+    const isActive = selectedOrderId === item.id ? 'active' : '';
+    const card = document.createElement('div');
+    card.className = `order-item ${isActive}`;
+    card.onclick = () => selectOrderById(item.id);
+    card.oncontextmenu = (e) => showContext(e, item.status);
+    let statusClass = '';
+    let statusText = '';
+    let progressHtml = '';
+    let actionButtonsHtml = '';
+    if (item.status === 'generating') {
+      statusClass = 'status-generating';
+      statusText = '<div class="generating-animation"><div class="gen-dot"></div><div class="gen-dot"></div><div class="gen-dot"></div></div> 生成中';
+      progressHtml = '<div class="progress-bar"><div class="progress-fill generating" style="width:' + item.progress + '%"></div></div>';
+      actionButtonsHtml = '';
+    } else if (item.status === 'queue') {
+      statusClass = 'status-queue';
+      statusText = '队列中';
+      actionButtonsHtml = '<button class="order-action-btn oab-skip" onclick="event.stopPropagation(); pauseSingleOrder(\'' + item.id + '\')">暂停</button>';
+    } else if (item.status === 'done') {
+      statusClass = 'status-done';
+      statusText = '✓ 已完成';
+      progressHtml = '<div class="progress-bar"><div class="progress-fill done" style="width:100%"></div></div>';
+      actionButtonsHtml = '<button class="order-action-btn oab-gen" onclick="event.stopPropagation(); reGenerateOrder(\'' + item.id + '\')">重新生成</button>';
+    } else if (item.status === 'error') {
+      statusClass = 'status-error';
+      statusText = '生成异常';
+      progressHtml = '<div style="font-size:11px;color:#cf1322;margin-top:5px;background:#fff1f0;padding:4px 7px;border-radius:4px">' + (item.errorMsg || '解析规格丢失') + '</div>';
+      actionButtonsHtml = '';
+    } else if (item.status === 'paused') {
+      statusClass = 'status-pending';
+      statusText = '⏸暂停';
+      actionButtonsHtml = '<button class="order-action-btn oab-view" onclick="event.stopPropagation(); resumeSingleOrder(\'' + item.id + '\')">继续</button>';
+    }
+    const actionsContainer = actionButtonsHtml ? '<div class="order-actions">' + actionButtonsHtml + '</div>' : '';
+    card.innerHTML = '<div class="order-header"><div class="order-id-row"><input type="checkbox" class="order-checkbox" onchange="onCheckChange(event);event.stopPropagation()">' + item.id + '</div><div class="order-status ' + statusClass + '">' + statusText + '</div></div><div class="order-model">' + item.model + '</div><div class="order-meta"><span>' + item.company + '</span><span style="color:#ff7a00">●</span><span>数量 ' + item.qty + '</span><span style="color:#1890ff">⚡</span><span>' + item.spec + '</span></div>' + progressHtml + actionsContainer;
+    container.appendChild(card);
+  });
+}
+function pauseSingleOrder(id) {
+  const order = ordersState.find(i => i.id === id);
+  if (order) {
+    order.status = 'paused';
+    showToast('warning', '任务已暂缓', id + ' 已变更至暂停中');
+    renderOrderList();
+  }
+}
+function resumeSingleOrder(id) {
+  const order = ordersState.find(i => i.id === id);
+  if (order) {
+    order.status = 'queue';
+    showToast('success', '任务继续排队', id + ' 已重回排产队列');
+    renderOrderList();
+  }
+}
+function reGenerateOrder(id) {
+  showToast('info', '正在提交重构指令', id + ' 正在重新读取技术规则...');
+  const order = ordersState.find(i => i.id === id);
+  if (order) {
+    order.status = 'queue';
+    renderOrderList();
+  }
+}
+function selectOrderById(id) {
+  selectedOrderId = id;
+  renderOrderList();
+  const data = bomDataMap[id];
+  if (!data) return;
+  document.getElementById('detail-order-id').textContent = '订单详情 ' + id;
+  const statusContainer = document.getElementById('detail-order-status');
+  statusContainer.className = data.statusClass;
+  document.getElementById('detail-status-text').textContent = data.statusText;
+  document.getElementById('detail-anim-dots').style.display = data.showDots ? 'flex' : 'none';
+  const specFields = ['spec-seq', 'spec-partner', 'spec-project-name', 'spec-company', 'spec-device-id', 'spec-air-volume', 'spec-total-pressure', 'spec-static-pressure', 'spec-speed', 'spec-fan-model', 'spec-power', 'spec-weight', 'spec-qty', 'spec-brand', 'spec-accessory', 'spec-structure', 'spec-motor-base', 'spec-belt', 'spec-pulley'];
+  specFields.forEach((fid, index) => {
+    const el = document.getElementById(fid);
+    const val = data.specs[index];
+    if (val === '—') {
+      el.textContent = '—';
+      el.style.color = '#94a3b8';
+    } else {
+      el.textContent = val;
+      el.style.color = '';
+    }
+  });
+  document.getElementById('bom-item-top-title').textContent = data.bomTop.title;
+  document.getElementById('bom-item-top-type').textContent = data.bomTop.type;
+  document.getElementById('bom-item-top-qty').textContent = data.bomTop.qty;
+  document.getElementById('bom-item-top-desc').textContent = data.bomTop.desc;
+  for (let i = 1; i <= 16; i++) {
+    const valEl = document.getElementById('bom-val-' + i);
+    if (valEl) {
+      const val = data.bomVals[i - 1];
+      const isError = data.bomErrors && data.bomErrors[i - 1];
+      valEl.contentEditable = 'true';
+      valEl.classList.remove('cell-edited', 'cell-error');
+      if (isError) {
+        valEl.innerHTML = val.replace('ERROR:', '');
+        valEl.classList.add('cell-error');
+        valEl.title = data.bomErrors[i - 1];
+      } else {
+        valEl.innerHTML = val;
+        valEl.title = '';
+      }
+    }
+  }
+  document.getElementById('bom-foot-unit').textContent = data.foot.unit;
+  document.getElementById('bom-foot-mol').textContent = data.foot.mol;
+  document.getElementById('bom-foot-source').textContent = data.foot.source;
+  document.getElementById('bom-foot-key').textContent = data.foot.key;
+  document.getElementById('bom2-item-top-title').textContent = data.bom2Top.title;
+  document.getElementById('bom2-item-top-type').textContent = data.bom2Top.type;
+  document.getElementById('bom2-item-top-qty').textContent = data.bom2Top.qty;
+  document.getElementById('bom2-item-top-desc').textContent = data.bom2Top.desc;
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('bom2-r1-' + i);
+    if (el) {
+      const val = data.bom2Vals[i - 1];
+      const isError = data.bom2Errors && data.bom2Errors[i - 1];
+      el.contentEditable = 'true';
+      el.classList.remove('cell-edited', 'cell-error');
+      if (isError) {
+        el.innerHTML = val.replace('ERROR:', '');
+        el.classList.add('cell-error');
+        el.title = data.bom2Errors[i - 1];
+      } else {
+        el.innerHTML = val;
+        el.title = '';
+      }
+    }
+  }
+  for (let i = 1; i <= 7; i++) {
+    const el = document.getElementById('bom2-r2-' + i);
+    if (el) {
+      const val = data.bom2Vals[i + 2];
+      const isError = data.bom2Errors && data.bom2Errors[i + 2];
+      el.contentEditable = 'true';
+      el.classList.remove('cell-edited', 'cell-error');
+      if (isError) {
+        el.innerHTML = val.replace('ERROR:', '');
+        el.classList.add('cell-error');
+        el.title = data.bom2Errors[i + 2];
+      } else {
+        el.innerHTML = val;
+        el.title = '';
+      }
+    }
+  }
+  for (let i = 1; i <= 7; i++) {
+    const el = document.getElementById('bom2-r3-' + i);
+    if (el) {
+      const val = data.bom2Vals[i + 9];
+      const isError = data.bom2Errors && data.bom2Errors[i + 9];
+      el.contentEditable = 'true';
+      el.classList.remove('cell-edited', 'cell-error');
+      if (isError) {
+        el.innerHTML = val.replace('ERROR:', '');
+        el.classList.add('cell-error');
+        el.title = data.bom2Errors[i + 9];
+      } else {
+        el.innerHTML = val;
+        el.title = '';
+      }
+    }
+  }
+  document.getElementById('bom2-foot-source').textContent = data.foot2.source;
+  document.getElementById('bom2-foot-key').textContent = data.foot2.key;
+  initEditableCells();
+}
+function setFilter(type, el) {
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter = type;
+  renderOrderList();
+}
+function handleSearch(input) {
+  searchKeyword = input.value;
+  renderOrderList();
+}
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function selectOpt(label) {
+  const name = label.querySelector('input[type=radio]').name;
+  if (name) document.querySelectorAll('input[name="' + name + '"]').forEach(i => i.closest('.modal-option').classList.remove('selected'));
+  label.classList.add('selected');
+  const r = label.querySelector('input[type=radio]');
+  if (r) r.checked = true;
+}
+function onCheckChange(e) {
+  const item = e.target.closest('.order-item');
+  item.classList.toggle('selected', e.target.checked);
+  updateBulkBar();
+}
+function toggleSelectAll() {
+  const checked = document.getElementById('selectAllCheck').checked;
+  document.querySelectorAll('.order-checkbox').forEach(cb => {
+    cb.checked = checked;
+    cb.closest('.order-item').classList.toggle('selected', checked);
+  });
+  updateBulkBar();
+}
+function updateBulkBar() {
+  const count = document.querySelectorAll('.order-checkbox:checked').length;
+  document.getElementById('selectedCount').textContent = count;
+  document.getElementById('bulkActionBar').classList.toggle('show', count > 0);
+}
+function clearSelection() {
+  document.querySelectorAll('.order-checkbox').forEach(cb => {
+    cb.checked = false;
+    cb.closest('.order-item').classList.remove('selected');
+  });
+  document.getElementById('selectAllCheck').checked = false;
+  updateBulkBar();
+}
+function selectOrderEl(el) {
+  document.querySelectorAll('.order-list .order-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+}
+function toggleMoreMenu(e) {
+  e.stopPropagation();
+  const menu = document.getElementById('moreMenu');
+  if (menu) menu.classList.toggle('show');
+}
+function closeMenus() {
+  ['contextMenu'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
+  });
+}
+document.addEventListener('click', closeMenus);
+function showToast(type, title, msg) {
+  const icons = { success: '✓', warning: '⚠', info: 'ℹ', error: '✕' };
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = '<span>' + icons[type] + '</span><div class="toast-content"><div class="toast-title">' + title + '</div><div class="toast-msg">' + msg + '</div></div><span class="toast-close" onclick="this.parentElement.remove()">×</span>';
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => {
+    t.style.cssText += 'transition:all .3s;opacity:0;transform:translateX(100%)';
+    setTimeout(() => t.remove(), 300);
+  }, 3200);
+}
+function batchGenerate() {
+  showToast('success', '批量生成已启动', '已选订单已加入生成队列');
+}
+function initEditableCells() {
+  document.querySelectorAll('.bom-td[contenteditable="true"]').forEach(cell => {
+    cell.addEventListener('focus', function() {
+      this.dataset.original = this.textContent;
+    });
+    cell.addEventListener('blur', function() {
+      if (this.dataset.original !== this.textContent) {
+        this.classList.add('cell-edited');
+        showToast('info', '单元格已修改', this.id + ' 内容已更新');
+      }
+    });
+    cell.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.blur();
+      }
+      if (e.key === 'Escape') {
+        this.textContent = this.dataset.original || this.textContent;
+        this.blur();
+      }
+    });
+  });
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.show').forEach(m => m.classList.remove('show'));
+    closeMenus();
+  }
+});
+window.onload = function() {
+  renderOrderList();
+  selectOrderById(selectedOrderId);
+  initEditableCells();
+};
+</script>
+</body>
+</html>
